@@ -1,0 +1,24 @@
+# ============================================================
+# Laptop / development requirements.
+#
+# Deliberately EXCLUDES the Raspberry Pi-only packages from
+# requirements.txt (gpiozero, rpi-lgpio, lgpio, adafruit-*).
+# Those either fail to install on Windows/macOS, or install fine
+# but then throw a runtime pin-factory error the first time real
+# hardware is touched — leaving them out entirely is what makes
+# hardware/*.py cleanly fall back to SIMULATION mode instead.
+#
+# Use this on your laptop. Use requirements.txt on the Pi.
+# ============================================================
+
+PyYAML>=6.0
+numpy>=1.24.0
+
+opencv-python>=4.8.0
+ultralytics>=8.1.0
+
+flask>=3.0.0
+flask-cors>=4.0.0
+paho-mqtt>=2.0.0
+
+pytest>=8.0.0

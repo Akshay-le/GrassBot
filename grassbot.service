@@ -1,0 +1,16 @@
+[Unit]
+Description=GrassBot - IoT Solar-Assisted Grass Cutting Robot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/grassbot
+Environment=GRASSBOT_CONFIG=/home/pi/grassbot/config.yaml
+ExecStart=/home/pi/grassbot/.venv/bin/python -m grassbot.main
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

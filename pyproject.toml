@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "grassbot"
+version = "1.0.0"
+description = "IoT-Based Solar-Assisted Grass Cutting Robot with Vision-Based Obstacle Detection"
+requires-python = ">=3.9"
+
+[tool.setuptools.packages.find]
+where = ["src"]

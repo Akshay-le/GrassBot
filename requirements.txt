@@ -1,0 +1,22 @@
+# Core
+PyYAML>=6.0
+numpy>=1.24.0
+
+# Vision
+opencv-python>=4.8.0
+ultralytics>=8.1.0
+
+# Web / IoT
+flask>=3.0.0
+flask-cors>=4.0.0
+paho-mqtt>=2.0.0
+
+# GPIO on Raspberry Pi 5 (RP1 chip -> use lgpio backend)
+gpiozero>=2.0.1
+rpi-lgpio>=0.6            # drop-in replacement for RPi.GPIO on Pi 5
+lgpio>=0.2.2.0
+
+# Battery / solar ADC (ADS1115 over I2C) — optional, only needed
+# if power.use_ads1115 = true in config.yaml
+adafruit-circuitpython-ads1x15>=2.2.0
+adafruit-blinka>=8.0.0

@@ -1,0 +1,135 @@
+# ============================================================
+#  GrassBot — Central Configuration
+#  IoT-Based Solar-Assisted Grass Cutting Robot with
+#  Vision-Based Obstacle Detection
+# ============================================================
+# Edit this file to match your exact wiring. All modules read
+# their settings from here — no pin numbers are hard-coded
+# anywhere else in the codebase.
+
+system:
+  name: "GrassBot"
+  log_level: "INFO"                # DEBUG / INFO / WARNING / ERROR
+  loop_hz: 10                      # main control-loop frequency
+
+# ---------------- GPIO pin map (BCM numbering) ----------------
+# Raspberry Pi 5 uses the RP1 I/O chip. gpiozero + lgpio (or
+# rpi-lgpio) works out of the box — see requirements.txt.
+gpio:
+  motor_left:
+    in1: 17
+    in2: 27
+    enable_pwm: 18
+  motor_right:
+    in1: 22
+    in2: 23
+    enable_pwm: 13
+  blade_relay: 24                  # active_high relay board -> blade motor
+  ultrasonic_front:
+    trigger: 5
+    echo: 6
+  emergency_stop_button: 26        # active-low, internal pull-up
+  status_led: 21
+
+# ---------------- Motion tuning ----------------
+motion:
+  cruise_speed: 0.65               # 0.0 - 1.0 duty cycle
+  turn_speed: 0.55
+  reverse_speed: 0.55
+  obstacle_stop_distance_cm: 30    # ultrasonic safety stop distance
+  obstacle_slow_distance_cm: 60
+
+# ---------------- Zig-zag / grid navigation ----------------
+navigation:
+  algorithm: "zigzag_grid"
+  row_length_seconds: 8.0          # time-based dead-reckoning per row
+                                    # (replace with wheel-encoder ticks
+                                    #  for production accuracy)
+  turn_duration_seconds: 1.6       # time to complete a 90 deg turn
+  row_overlap_seconds: 0.0
+  total_rows: 12                   # coverage area = rows x row_length
+  reverse_on_obstacle_seconds: 1.0
+
+
+vision:
+  model_path: "models/best.pt"            # NCNN-exported grass model (faster on Pi ARM CPU)
+  obstacle_model_path: "models/yolov8s.pt" # NCNN-exported obstacle detector
+  fallback_model_path: "models/yolov8n.pt"         # used if obstacle_model_path is missing
+  # To use raw PyTorch weights instead (e.g. while training/debugging on a
+  # laptop, where NCNN has no particular advantage — see README section 6):
+  #   model_path: "models/best.pt"
+  #   obstacle_model_path: "models/yolov8s.pt"
+  camera_index: 0                  # USB webcam device index on the Pi
+  frame_width: 640                 # camera capture resolution
+  frame_height: 480
+  inference_size: 320              # <-- LOWER THIS to speed up inference (320 or 256 for
+                                    #     real-time on CPU; models still trained/best at 640,
+                                    #     but 320 is plenty for obstacle/grass decisions)
+  obstacle_infer_every_n_frames: 3 # <-- run the heavier obstacle model only every Nth
+                                    #     captured frame; grass model still runs every frame.
+                                    #     Raise this (5, 8...) if still laggy; lower it (1) once
+                                    #     you have real hardware acceleration on the Pi.
+  confidence_threshold: 0.45
+  min_consecutive_frames: 3        # temporal smoothing: frames a class must
+                                    # persist for before it's trusted
+  grass_green_ratio_min: 0.10
+
+  # "broad" (default): ANY object the obstacle model recognizes, except
+  # obstacle_exclude_classes below, triggers avoidance — this is what
+  # covers "detect all objects/animals/things" without needing a curated
+  # allow-list. "list": only obstacle_allow_classes triggers avoidance
+  # (old behavior — narrower, fewer false stops, but misses anything not
+  # explicitly named).
+  obstacle_detection_mode: "broad"
+
+  obstacle_exclude_classes:        # irrelevant even in "broad" mode
+    - airplane
+    - kite
+    - traffic_light
+    - parking_meter
+    - fire_hydrant
+    - clock
+
+  obstacle_allow_classes:          # only used when obstacle_detection_mode: "list"
+    - person
+    - dog
+    - cat
+    - bird
+    - horse
+    - sheep
+    - cow
+    - elephant
+    - bear
+    - zebra
+    - giraffe
+power:
+  use_ads1115: true                
+  ads1115_address: 0x48
+  battery_channel: 0
+  solar_channel: 1
+  voltage_divider_ratio: 5.7       # (R1+R2)/R2 for your divider circuit
+  battery_full_v: 12.6
+  battery_low_v: 10.8              # auto-shutdown threshold
+  battery_critical_v: 10.2
+  sample_interval_seconds: 5
+
+# ---------------- Safety ----------------
+safety:
+  watchdog_timeout_seconds: 3.0    # if control loop stalls, stop hardware
+  low_battery_action: "shutdown"   # shutdown | return_and_stop
+
+# ---------------- IoT / connectivity ----------------
+iot:
+  http:
+    enabled: true
+    host: "0.0.0.0"
+    port: 5000
+  mqtt:
+    enabled: true
+    broker_host: "localhost"       # point to your Mosquitto/broker IP
+    broker_port: 1883
+    username: ""
+    password: ""
+    client_id: "grassbot-pi5"
+    topic_prefix: "grassbot"
+    publish_interval_seconds: 1.0

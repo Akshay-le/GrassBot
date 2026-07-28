@@ -1,0 +1,21 @@
+description: Ultralytics YOLOv8n-seg model trained on /content/datasets/Lawn-and-Grass-1/data.yaml
+author: Ultralytics
+date: '2026-07-25T09:10:07.917439'
+version: 8.4.104
+license: AGPL-3.0 License (https://ultralytics.com/license)
+docs: https://docs.ultralytics.com
+stride: 32
+task: segment
+head: Segment
+batch: 1
+imgsz:
+- 320
+- 320
+names:
+  0: grass
+  1: no grass
+args:
+  batch: 1
+  quantize: null
+channels: 3
+end2end: false

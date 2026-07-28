@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>GrassBot Control</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow:wght@400;500;600;700&display=swap');
+
+:root {
+  --bg0:     #07090a;
+  --bg1:     #0d1210;
+  --bg2:     #121a14;
+  --bg3:     #19231a;
+  --border:  rgba(40,90,40,0.35);
+  --g1:      #1aff6e;
+  --g2:      #0db850;
+  --g3:      #085c28;
+  --glow:    rgba(26,255,110,0.18);
+  --red:     #ff3b3b;
+  --red2:    #7a0e0e;
+  --redglow: rgba(255,59,59,0.22);
+  --amber:   #ffb224;
+  --blue:    #38bdf8;
+  --txt:     #c8e8c8;
+  --muted:   #4a6b4a;
+  --mono:    'Share Tech Mono', monospace;
+  --sans:    'Barlow', sans-serif;
+  --r:       10px;
+}
+
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg0);color:var(--txt);font-family:var(--sans);overscroll-behavior:none}
+
+/* scan-line texture */
+body::before{
+  content:'';position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,20,0,0.08) 2px,rgba(0,20,0,0.08) 4px);
+  pointer-events:none;z-index:9999;
+}
+
+/* ── HEADER ── */
+.hdr{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 14px;
+  background:var(--bg1);
+  border-bottom:1px solid var(--border);
+  position:sticky;top:0;z-index:200;
+}
+.logo{font-family:var(--mono);font-size:16px;color:var(--g1);letter-spacing:2px;text-shadow:0 0 12px var(--g1);}
+.logo span{color:var(--muted);font-size:11px;}
+.conn-dot{width:8px;height:8px;border-radius:50%;background:var(--muted);transition:all .3s;box-shadow:none;}
+.conn-dot.live{background:var(--g1);box-shadow:0 0 8px var(--g1);animation:blink 1.4s ease-in-out infinite;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ── ALERT BANNER ── */
+.alert-banner{
+  display:none;
+  background:var(--red2);
+  border-bottom:2px solid var(--red);
+  padding:10px 14px;
+  gap:10px;align-items:center;
+}
+.alert-banner.show{display:flex;animation:flash 0.4s ease-in-out 4;}
+@keyframes flash{0%,100%{background:var(--red2)}50%{background:#b01414}}
+.alert-icon{
+  width:32px;height:32px;border-radius:50%;
+  background:var(--red);color:#fff;
+  display:flex;align-items:center;justify-content:center;
+  font-size:17px;font-weight:700;flex-shrink:0;
+  animation:pulse-ring 1s ease-out infinite;
+}
+@keyframes pulse-ring{0%{box-shadow:0 0 0 0 rgba(255,59,59,.6)}70%{box-shadow:0 0 0 14px rgba(255,59,59,0)}100%{box-shadow:0 0 0 0 rgba(255,59,59,0)}}
+.alert-msg{flex:1;font-size:13px;font-weight:600;color:#ffaaaa;line-height:1.35}
+.alert-ts{font-family:var(--mono);font-size:10px;color:#ff8888;flex-shrink:0}
+.alert-x{background:none;border:none;color:#ff8888;font-size:20px;cursor:pointer;padding:0 2px;line-height:1;}
+
+/* ── LAYOUT ── */
+.page{padding:12px;display:flex;flex-direction:column;gap:12px;max-width:480px;margin:0 auto;}
+
+/* ── CARD ── */
+.card{
+  background:var(--bg1);
+  border:1px solid var(--border);
+  border-radius:var(--r);
+  overflow:hidden;
+}
+
+/* ── VIDEO ── */
+.video-wrap{position:relative;}
+.video-feed{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#030805;}
+.video-none{
+  width:100%;aspect-ratio:4/3;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:10px;background:#030805;font-family:var(--mono);font-size:12px;color:var(--muted);
+}
+.vid-chips{
+  position:absolute;bottom:8px;left:8px;
+  display:flex;gap:6px;flex-wrap:wrap;
+}
+.chip{
+  padding:3px 9px;border-radius:5px;
+  font-family:var(--mono);font-size:10px;font-weight:600;
+  backdrop-filter:blur(6px);
+  border:1px solid;
+}
+.chip-g{background:rgba(5,30,10,.8);color:var(--g1);border-color:rgba(26,255,110,.3);}
+.chip-b{background:rgba(5,15,30,.8);color:var(--blue);border-color:rgba(56,189,248,.3);}
+.chip-r{background:rgba(30,5,5,.8);color:var(--red);border-color:rgba(255,59,59,.4);animation:blink .6s ease-in-out infinite;}
+.chip-f{background:rgba(10,10,10,.8);color:var(--muted);border-color:rgba(74,107,74,.3);}
+.vid-top{
+  position:absolute;top:8px;right:8px;
+  display:flex;gap:6px;
+}
+
+/* ── IP camera row ── */
+.cam-row{
+  display:flex;gap:8px;padding:10px 12px;
+  background:var(--bg2);border-top:1px solid var(--border);
+}
+.inp{
+  flex:1;background:var(--bg0);border:1px solid var(--border);
+  border-radius:7px;color:var(--txt);font-size:12px;
+  padding:8px 10px;font-family:var(--mono);outline:none;
+}
+.inp:focus{border-color:var(--g1);box-shadow:0 0 8px var(--glow);}
+.inp::placeholder{color:var(--muted);}
+
+/* ── STATS ROW ── */
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;}
+.stat{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:8px;padding:10px 8px;text-align:center;
+}
+.stat-v{font-family:var(--mono);font-size:18px;font-weight:700;line-height:1;margin-bottom:3px;}
+.stat-l{font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;}
+
+/* ── SECTION LABEL ── */
+.slbl{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px;font-family:var(--mono);}
+
+/* ── MODE BUTTONS ── */
+.mode-row{display:flex;gap:8px;}
+.mbtn{
+  flex:1;padding:13px 6px;border-radius:8px;
+  border:1px solid var(--border);background:var(--bg2);
+  color:var(--muted);font-size:13px;font-weight:700;
+  cursor:pointer;transition:all .2s;font-family:var(--sans);
+}
+.mbtn:active{transform:scale(.95);}
+.mbtn.m-stop  {background:#1a0808;border-color:var(--red);  color:var(--red);  box-shadow:0 0 12px var(--redglow);}
+.mbtn.m-auto  {background:#081a0a;border-color:var(--g1);   color:var(--g1);   box-shadow:0 0 12px var(--glow);}
+.mbtn.m-manual{background:#1a1408;border-color:var(--amber);color:var(--amber);}
+
+/* ── DPAD ── */
+.dpad-wrap{padding:14px;background:var(--bg1);border:1px solid var(--border);border-radius:var(--r);}
+.dpad{
+  display:grid;
+  grid-template-columns:repeat(3,68px);
+  grid-template-rows:repeat(3,68px);
+  gap:7px;margin:0 auto;width:fit-content;
+}
+.db{
+  border-radius:9px;border:1px solid var(--border);
+  background:var(--bg2);color:var(--txt);
+  font-size:24px;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  user-select:none;transition:all .12s;
+  position:relative;overflow:hidden;
+}
+.db::after{
+  content:'';position:absolute;inset:0;
+  background:rgba(26,255,110,0);
+  transition:background .1s;
+}
+.db:active{transform:scale(.88);border-color:var(--g1);box-shadow:0 0 14px var(--glow);}
+.db:active::after{background:rgba(26,255,110,.12);}
+.db-empty{background:transparent;border:none;pointer-events:none;}
+.db-stop{
+  border-radius:50%;background:var(--red2);
+  border-color:var(--red);color:var(--red);
+  font-family:var(--mono);font-size:11px;font-weight:700;
+  box-shadow:0 0 10px var(--redglow);
+}
+.db-stop:active{background:#8b0000;}
+
+/* hold-to-move: send repeat while pressed */
+.db[data-cmd]{touch-action:none;}
+
+/* ── BLADE TOGGLE ── */
+.blade-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px;background:var(--bg1);border:1px solid var(--border);border-radius:var(--r);
+}
+.blade-info .t{font-size:14px;font-weight:600;margin-bottom:2px;}
+.blade-info .s{font-size:11px;color:var(--muted);}
+/* toggle */
+.tgl{position:relative;width:56px;height:28px;cursor:pointer;display:block;}
+.tgl input{opacity:0;width:0;height:0;}
+.tgl-track{
+  position:absolute;inset:0;
+  background:var(--bg3);border:1px solid var(--border);
+  border-radius:14px;transition:all .3s;
+}
+.tgl-track::before{
+  content:'';position:absolute;
+  width:22px;height:22px;left:2px;top:2px;
+  background:var(--muted);border-radius:50%;
+  transition:all .3s;
+}
+.tgl input:checked + .tgl-track{
+  background:var(--g3);border-color:var(--g1);
+  box-shadow:0 0 14px var(--glow);
+}
+.tgl input:checked + .tgl-track::before{
+  transform:translateX(28px);background:#fff;
+}
+
+/* ── SPEED ── */
+.speed-card{padding:14px;background:var(--bg1);border:1px solid var(--border);border-radius:var(--r);}
+.speed-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.speed-val{font-family:var(--mono);font-size:20px;color:var(--g1);}
+input[type=range]{
+  width:100%;height:6px;
+  -webkit-appearance:none;appearance:none;
+  background:var(--bg3);border-radius:3px;outline:none;
+  border:1px solid var(--border);
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:20px;height:20px;border-radius:50%;
+  background:var(--g1);cursor:pointer;box-shadow:0 0 8px var(--glow);
+}
+
+/* ── DETECTIONS TABLE ── */
+.det-card{background:var(--bg1);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;}
+.det-hdr{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:11px 14px;border-bottom:1px solid var(--border);
+  background:var(--bg2);
+}
+.det-title{font-size:13px;font-weight:600;}
+.det-clear{
+  padding:4px 12px;border-radius:6px;
+  background:var(--bg3);border:1px solid var(--border);
+  color:var(--muted);font-size:11px;cursor:pointer;
+  font-family:var(--mono);
+}
+.det-clear:hover{border-color:var(--red);color:var(--red);}
+.det-list{max-height:200px;overflow-y:auto;}
+.det-item{
+  display:flex;align-items:flex-start;gap:10px;
+  padding:9px 14px;border-bottom:1px solid rgba(40,90,40,.2);
+}
+.det-item:last-child{border-bottom:none;}
+.det-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;margin-top:4px;}
+.det-msg{flex:1;font-size:12px;line-height:1.4;color:var(--txt);}
+.det-time{font-family:var(--mono);font-size:10px;color:var(--muted);flex-shrink:0;}
+.det-empty{padding:20px;text-align:center;font-size:12px;color:var(--muted);font-family:var(--mono);}
+
+/* ── LIVE DETECTIONS BOX ── */
+.live-det{
+  background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);
+  padding:12px 14px;
+}
+.live-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;min-height:28px;}
+.live-tag{
+  padding:3px 10px;border-radius:5px;
+  font-family:var(--mono);font-size:11px;
+  border:1px solid;
+}
+.lt-grass   {background:rgba(8,92,40,.5); color:var(--g1);   border-color:var(--g2);}
+.lt-danger  {background:rgba(122,14,14,.5);color:var(--red);  border-color:var(--red);}
+.lt-other   {background:var(--bg3);       color:var(--muted); border-color:var(--border);}
+.live-empty {font-size:11px;color:var(--muted);font-family:var(--mono);}
+
+/* ── SERVER CONFIG ── */
+.cfg-card{padding:14px;background:var(--bg1);border:1px solid var(--border);border-radius:var(--r);}
+.cfg-row{display:flex;gap:8px;margin-top:8px;}
+.cfg-status{margin-top:8px;font-family:var(--mono);font-size:10px;color:var(--muted);}
+
+/* ── BUTTONS ── */
+.btn{
+  padding:9px 16px;border-radius:7px;font-size:12px;font-weight:700;
+  cursor:pointer;border:none;transition:all .18s;font-family:var(--sans);
+  letter-spacing:.03em;
+}
+.btn:active{transform:scale(.95);}
+.btn-g{background:var(--g3);color:var(--g1);border:1px solid var(--g2);}
+.btn-g:hover{box-shadow:0 0 12px var(--glow);}
+.btn-b{background:#0c2340;color:var(--blue);border:1px solid #1d6a9a;}
+.btn-gray{background:var(--bg3);color:var(--muted);border:1px solid var(--border);}
+
+/* scrollbar */
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-track{background:var(--bg0)}
+::-webkit-scrollbar-thumb{background:var(--g3);border-radius:2px}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="logo">GRASSBOT <span>// CONTROL</span></div>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <div style="font-family:var(--mono);font-size:11px;color:var(--muted)" id="mode-hdr">STOPPED</div>
+    <div class="conn-dot" id="conn-dot"></div>
+  </div>
+</div>
+
+<!-- ALERT BANNER -->
+<div class="alert-banner" id="alert-banner">
+  <div class="alert-icon">!</div>
+  <div class="alert-msg" id="alert-msg">Obstacle detected</div>
+  <div class="alert-ts"  id="alert-ts">--:--</div>
+  <button class="alert-x" onclick="dismissAlert()">×</button>
+</div>
+
+<div class="page">
+
+  <!-- VIDEO + CAMERA -->
+  <div class="card video-wrap">
+    <img class="video-feed" id="vfeed" src="" alt=""
+         onerror="onVideoError()" onload="onVideoLoad()">
+    <div class="video-none" id="vnone">
+      <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1">
+        <rect x="2" y="6" width="15" height="12" rx="2"/><path d="M17 9l5-3v12l-5-3"/>
+        <line x1="2" y1="2" x2="22" y2="22" stroke-linecap="round"/>
+      </svg>
+      <div>Connect server to see live feed</div>
+    </div>
+    <!-- Overlay chips -->
+    <div class="vid-chips" id="vid-chips" style="display:none">
+      <div class="chip chip-g" id="chip-grass">Grass 0%</div>
+      <div class="chip chip-b" id="chip-blade">Blade OFF</div>
+      <div class="chip chip-f" id="chip-fps">0 FPS</div>
+      <div class="chip chip-r" id="chip-obs" style="display:none">OBSTACLE!</div>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-v" id="s-grass" style="color:var(--g1)">0%</div>
+      <div class="stat-l">Grass</div>
+    </div>
+    <div class="stat">
+      <div class="stat-v" id="s-blade" style="color:var(--muted)">OFF</div>
+      <div class="stat-l">Blade</div>
+    </div>
+    <div class="stat">
+      <div class="stat-v" id="s-fps" style="color:var(--blue)">0</div>
+      <div class="stat-l">FPS</div>
+    </div>
+    <div class="stat">
+      <div class="stat-v" id="s-dir" style="color:var(--amber);font-size:13px">STOP</div>
+      <div class="stat-l">Direction</div>
+    </div>
+  </div>
+
+  <!-- LIVE DETECTIONS -->
+  <div class="live-det">
+    <div class="slbl">Live detections</div>
+    <div class="live-list" id="live-tags">
+      <div class="live-empty">Waiting for detections...</div>
+    </div>
+  </div>
+
+  <!-- MODE -->
+  <div>
+    <div class="slbl">Robot mode</div>
+    <div class="mode-row">
+      <button class="mbtn m-stop" id="btn-stop"   onclick="setMode('STOP')">⏹ STOP</button>
+      <button class="mbtn"        id="btn-auto"   onclick="setMode('START')">▶ AUTO</button>
+      <button class="mbtn"        id="btn-manual" onclick="setMode('MANUAL')">✦ MANUAL</button>
+    </div>
+  </div>
+
+  <!-- SPEED -->
+  <div class="speed-card">
+    <div class="speed-hdr">
+      <div class="slbl" style="margin:0">Motor speed</div>
+      <div class="speed-val" id="spd-val">60%</div>
+    </div>
+    <input type="range" id="spd-slider" min="20" max="100" value="60" step="5"
+           oninput="onSpeed(this.value)">
+  </div>
+
+  <!-- DPAD -->
+  <div class="dpad-wrap">
+    <div class="slbl">Manual drive (hold to move)</div>
+    <div class="dpad">
+      <div class="db db-empty"></div>
+      <div class="db" data-cmd="FORWARD"  id="db-fwd">▲</div>
+      <div class="db db-empty"></div>
+      <div class="db" data-cmd="LEFT"     id="db-lft">◀</div>
+      <div class="db db-stop"             id="db-stp">STOP</div>
+      <div class="db" data-cmd="RIGHT"    id="db-rgt">▶</div>
+      <div class="db db-empty"></div>
+      <div class="db" data-cmd="REVERSE"  id="db-rev">▼</div>
+      <div class="db db-empty"></div>
+    </div>
+  </div>
+
+  <!-- BLADE TOGGLE -->
+  <div class="blade-row">
+    <div class="blade-info">
+      <div class="t">Cutting blade</div>
+      <div class="s">Auto-controlled in AUTO mode</div>
+    </div>
+    <label class="tgl">
+      <input type="checkbox" id="blade-chk" onchange="onBlade(this.checked)">
+      <div class="tgl-track"></div>
+    </label>
+  </div>
+
+  <!-- ALERTS LOG -->
+  <div class="det-card">
+    <div class="det-hdr">
+      <div class="det-title">Obstacle alert log</div>
+      <button class="det-clear" onclick="clearAlerts()">CLEAR</button>
+    </div>
+    <div class="det-list" id="det-list">
+      <div class="det-empty" id="det-empty">No obstacles detected yet</div>
+    </div>
+  </div>
+
+ 
+
+  <div style="height:20px"></div>
+</div><!-- /page -->
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+let SERVER      = "http://localhost:5000";
+let pollTimer   = null;
+let holdTimer   = null;
+let lastAlert   = "";
+let lastMode    = "STOPPED";
+
+// ── Server connect ────────────────────────────────────────────────────────────
+function connectServer(){
+  const ip = document.getElementById("srv-ip").value.trim();
+  SERVER   = ip.startsWith("http") ? ip : `http://${ip}:5000`;
+  localStorage.setItem("gb_server", ip);
+  setCfgStatus(`Connecting to ${SERVER}...`);
+  startVideo();
+  startPoll();
+}
+
+function startVideo(){
+  const el = document.getElementById("vfeed");
+  el.src   = `${SERVER}/video_feed?t=${Date.now()}`;
+}
+function onVideoLoad(){
+  document.getElementById("vfeed").style.display = "block";
+  document.getElementById("vnone").style.display = "none";
+  document.getElementById("vid-chips").style.display = "flex";
+  document.getElementById("conn-dot").classList.add("live");
+}
+function onVideoError(){
+  document.getElementById("vfeed").style.display = "none";
+  document.getElementById("vnone").style.display = "flex";
+  document.getElementById("vid-chips").style.display = "none";
+  document.getElementById("conn-dot").classList.remove("live");
+  setTimeout(startVideo, 3000);  // retry
+}
+
+// ── Polling ───────────────────────────────────────────────────────────────────
+function startPoll(){
+  if(pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(fetchStatus, 1200);
+}
+async function fetchStatus(){
+  try{
+    const r   = await fetch(`${SERVER}/api/status`, {signal:AbortSignal.timeout(2000)});
+    const d   = await r.json();
+    updateUI(d);
+    setCfgStatus(`Connected  •  last update ${new Date().toLocaleTimeString()}`);
+    document.getElementById("conn-dot").classList.add("live");
+  }catch(e){
+    setCfgStatus("Connection lost — retrying...");
+    document.getElementById("conn-dot").classList.remove("live");
+  }
+}
+function setCfgStatus(s){ document.getElementById("cfg-status").textContent = s; }
+
+// ── UI Update ─────────────────────────────────────────────────────────────────
+function updateUI(d){
+  // Header mode
+  const modeHdr = document.getElementById("mode-hdr");
+  modeHdr.textContent = d.mode;
+  modeHdr.style.color = d.mode==="AUTO" ? "var(--g1)" :
+                        d.mode==="MANUAL" ? "var(--amber)" : "var(--muted)";
+
+  // Stats
+  const gr = Math.round((d.grass_ratio||0)*100);
+  document.getElementById("s-grass").textContent  = gr+"%";
+  document.getElementById("s-fps").textContent    = d.fps||0;
+
+  const bladEl = document.getElementById("s-blade");
+  bladEl.textContent  = d.blade_on ? "ON" : "OFF";
+  bladEl.style.color  = d.blade_on ? "var(--g1)" : "var(--muted)";
+
+  const dirEl = document.getElementById("s-dir");
+  const dirMap = {FORWARD:"▲ FWD",REVERSE:"▼ REV",LEFT:"◀ LFT",RIGHT:"▶ RGT",STOPPED:"■ STP"};
+  dirEl.textContent = dirMap[d.direction] || "■ STP";
+
+  // Chips
+  document.getElementById("chip-grass").textContent = `Grass ${gr}%`;
+  const cblade = document.getElementById("chip-blade");
+  cblade.textContent  = d.blade_on ? "Blade ON" : "Blade OFF";
+  cblade.className    = d.blade_on ? "chip chip-g" : "chip chip-b";
+
+  document.getElementById("chip-fps").textContent = `${d.fps||0} FPS`;
+
+  const cobs = document.getElementById("chip-obs");
+  if(d.obstacle){ cobs.style.display="inline-block"; cobs.textContent=`! ${d.obstacle.toUpperCase()}`; }
+  else           { cobs.style.display="none"; }
+
+  // Blade checkbox sync
+  document.getElementById("blade-chk").checked = !!d.blade_on;
+
+  // Mode buttons
+  ["btn-stop","btn-auto","btn-manual"].forEach(id =>
+    document.getElementById(id).className="mbtn");
+  if(d.mode==="STOPPED") document.getElementById("btn-stop").classList.add("m-stop");
+  if(d.mode==="AUTO")    document.getElementById("btn-auto").classList.add("m-auto");
+  if(d.mode==="MANUAL")  document.getElementById("btn-manual").classList.add("m-manual");
+
+  // Live detections
+  renderLiveTags(d.detections||[]);
+
+  // Alert
+  if(d.last_alert && d.last_alert !== lastAlert){
+    lastAlert = d.last_alert;
+    showAlertBanner(d.last_alert, d.alert_time);
+    vibrate();
+  }
+
+  // Alert log
+  renderAlerts(d.alerts||[]);
+}
+
+// ── Live tags ─────────────────────────────────────────────────────────────────
+const DANGER_SET = new Set(["person","dog","cat","bird","horse","sheep","cow","elephant","bear"]);
+function renderLiveTags(dets){
+  const el = document.getElementById("live-tags");
+  if(!dets||!dets.length){
+    el.innerHTML='<div class="live-empty">No detections in current frame</div>';
+    return;
+  }
+  el.innerHTML = dets.map(d=>{
+    const cls = d.class;
+    let klass = "live-tag lt-other";
+    if(cls.includes("grass"))         klass="live-tag lt-grass";
+    else if(DANGER_SET.has(cls))      klass="live-tag lt-danger";
+    return `<span class="${klass}">${cls} ${Math.round(d.conf*100)}%</span>`;
+  }).join("");
+}
+
+// ── Alert banner ──────────────────────────────────────────────────────────────
+function showAlertBanner(msg,ts){
+  document.getElementById("alert-msg").textContent = msg;
+  document.getElementById("alert-ts").textContent  = ts||"";
+  const b = document.getElementById("alert-banner");
+  b.classList.add("show");
+  setTimeout(()=>b.classList.remove("show"), 9000);
+}
+function dismissAlert(){
+  document.getElementById("alert-banner").classList.remove("show");
+  lastAlert="";
+}
+function vibrate(){ if(navigator.vibrate) navigator.vibrate([180,80,180]); }
+
+// ── Alert log ─────────────────────────────────────────────────────────────────
+function renderAlerts(arr){
+  const list  = document.getElementById("det-list");
+  const empty = document.getElementById("det-empty");
+  if(!arr||!arr.length){
+    empty.style.display="block";
+    list.innerHTML="";
+    list.appendChild(empty);
+    return;
+  }
+  empty.style.display="none";
+  list.innerHTML = arr.map(a=>`
+    <div class="det-item">
+      <div class="det-dot" style="background:${a.type==='danger'?'var(--red)':'var(--amber)'}"></div>
+      <div class="det-msg">${a.message}</div>
+      <div class="det-time">${a.time}</div>
+    </div>`).join("");
+}
+async function clearAlerts(){
+  await cmd("CLEAR_ALERTS");
+  lastAlert="";
+  document.getElementById("alert-banner").classList.remove("show");
+  renderAlerts([]);
+}
+
+// ── Commands ──────────────────────────────────────────────────────────────────
+async function cmd(c, extra){
+  try{
+    await fetch(`${SERVER}/api/command`,{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({cmd:c,...extra})
+    });
+  }catch(e){ console.warn("cmd failed:",c); }
+}
+
+function setMode(m){
+  cmd(m);
+  // optimistic UI
+  ["btn-stop","btn-auto","btn-manual"].forEach(id=>
+    document.getElementById(id).className="mbtn");
+  if(m==="STOP")   document.getElementById("btn-stop").classList.add("m-stop");
+  if(m==="START")  document.getElementById("btn-auto").classList.add("m-auto");
+  if(m==="MANUAL") document.getElementById("btn-manual").classList.add("m-manual");
+}
+
+function onBlade(v){ cmd(v?"BLADE_ON":"BLADE_OFF"); }
+function onSpeed(v){
+  document.getElementById("spd-val").textContent = v+"%";
+  cmd("SET_SPEED",{value:parseInt(v)});
+}
+document.querySelectorAll(".db[data-cmd]").forEach(el=>{
+  const c = el.dataset.cmd;
+
+  function start(e){
+    e.preventDefault();
+    if(document.getElementById("btn-manual").classList.contains("m-manual")){
+      cmd(c);
+      holdTimer = setInterval(()=>cmd(c), 180);
+    }
+  }
+  function stop(e){
+    e.preventDefault();
+    clearInterval(holdTimer);
+    cmd("MOVE_STOP");
+  }
+
+  el.addEventListener("mousedown",  start);
+  el.addEventListener("touchstart", start, {passive:false});
+  el.addEventListener("mouseup",    stop);
+  el.addEventListener("mouseleave", stop);
+  el.addEventListener("touchend",   stop);
+  el.addEventListener("touchcancel",stop);
+});
+
+// STOP button
+document.getElementById("db-stp").addEventListener("click", ()=>{
+  clearInterval(holdTimer);
+  cmd("MOVE_STOP");
+});
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+window.addEventListener("load",()=>{
+  SERVER = "http://localhost:5000";   // auto connect
+  startVideo();
+  startPoll();
+});
+</script>
+</body>
+</html>
